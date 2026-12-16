@@ -1,0 +1,22 @@
+# 1. Put your address in both places marked CHANGE ME.   2. docker compose up -d
+# 3. docker compose logs app   shows the one-time setup code for the owner account.
+services:
+  app:
+    build: .
+    restart: unless-stopped
+    environment:
+      PUBLIC_URL: https://times.example.com        # CHANGE ME: the address people will type
+      # FLYER_SECRET: a-long-random-phrase         # optional: encrypts the API keys with this instead of a file in /data
+    volumes:
+      - flyer-data:/data
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports: ["80:80", "443:443"]
+    # Caddy gets and renews the HTTPS certificate by itself.
+    command: caddy reverse-proxy --from times.example.com --to app:4747    # CHANGE ME: same address, without https://
+    volumes:
+      - caddy-data:/data
+volumes:
+  flyer-data:
+  caddy-data:
