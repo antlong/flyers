@@ -408,6 +408,19 @@ await ok('export: nothing see-through is left in the PDF, and grey pictures are 
   const faint = await PDFDocument.create(); faint.addPage([200, 200]).drawRectangle({ x: 10, y: 10, width: 50, height: 50, opacity: 0.5 });
   assert.deepEqual((await cleanPDF(Buffer.from(await faint.save()))).report.issues, ['see-through ink (opacity under 100%)']);
 });
+await ok('next issue: dated the month after the one copied, never in the past, numbered after the highest', async () => {
+  const B = await import('../shared/blocks.js');
+  const mk = (issue, date) => ({ meta: { name: 'T', issue, date }, design: {}, blocks: [] });
+  const dec = new Date(2026, 11, 16);
+  const nx = (src, hi) => { const m = B.nextIssue(src, dec, hi).doc.meta; return m.issue + ' ' + m.date; };
+  assert.equal(nx(mk('1', 'December 2026'), 1), '2 January 2027');
+  assert.equal(nx(mk('2', 'January 2027'), 2), '3 February 2027');           // used to fall back to December
+  assert.equal(nx(mk('1', 'December 2026'), 3), '4 January 2027');           // copying an old issue still takes the next free number
+  assert.equal(nx(mk('5', 'June 2026'), 5), '6 December 2026');              // an old issue: this month, not last July
+  assert.equal(nx(mk('7', 'Dec 2027'), 7), '8 January 2028');
+  assert.equal(nx(mk('2', 'Winter special'), 2), '3 December 2026');         // a date line that is not a month
+  assert.deepEqual([B.monthOf('January 2027'), B.monthOf('sept. 2026'), B.monthOf('2027')], [2027 * 12, 2026 * 12 + 8, null]);
+});
 await ok('site: owner setup, writers by invite, sign-in lockout, sessions end on sign-out', async () => {
   const A = await import('../server/auth.js'), fsx = await import('node:fs'), pth = await import('node:path');
   for (const f of ['users.json', 'sessions.json', 'first-start.json']) fsx.rmSync(pth.join(process.env.FLYER_DATA, f), { force: true });

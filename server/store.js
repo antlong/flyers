@@ -143,7 +143,8 @@ export async function listIssues() {
     const d = await readJSON(path.join(ISSUES, n), null);
     if (d) out.push({ id: d.id, name: d.meta?.name || '', issue: d.meta?.issue || '', date: d.meta?.date || '', updatedAt: d.updatedAt || 0, editedBy: d.editedBy || '' });
   }
-  return out.sort((a, b) => b.updatedAt - a.updatedAt);
+  // Newest issue number first, so the list does not reshuffle every time someone saves.
+  return out.sort((a, b) => (parseInt(b.issue, 10) || 0) - (parseInt(a.issue, 10) || 0) || b.updatedAt - a.updatedAt);
 }
 export async function getIssue(id) {
   id = safeId(id);
@@ -231,8 +232,10 @@ export async function createIssue(kind, fromId) {
     const src = await getIssue(fromId);
     if (!src) throw Object.assign(new Error('Issue not found'), { status: 404 });
     // The next issue keeps the shape of the last one and clears what was only true last month.
-    doc = kind === 'next' ? nextIssue(src).doc : { ...src };
-    notes = kind === 'next' ? nextIssue(src).notes : [];
+    const highest = Math.max(0, ...(await listIssues()).map(i => parseInt(i.issue, 10) || 0));
+    const made = kind === 'next' ? nextIssue(src, new Date(), highest) : null;
+    doc = made ? made.doc : { ...src };
+    notes = made ? made.notes : [];
   } else {
     doc = kind === 'blank' ? blankDoc(s.profile) : starterDoc(s.profile);
     const all = await listIssues();

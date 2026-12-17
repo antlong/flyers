@@ -581,7 +581,13 @@ const GAPS = {
   voices: { items: '[A reader’s submission, word for word] | [Name]' },
   filler: { text: '[A quote, a fact or a one-liner]', attribution: '' }
 };
-export function nextIssue(src, today = new Date()) {
+// "January 2027" or "Jan 2027" as a count of months, or null when the date line is written some other way.
+export function monthOf(text) {
+  const m = /^\s*([a-z]{3})[a-z]*\.?\s+(\d{4})\s*$/i.exec(String(text || ''));
+  const i = m ? MONTHS.indexOf(m[1].toLowerCase()) : -1;
+  return i < 0 ? null : Number(m[2]) * 12 + i;
+}
+export function nextIssue(src, today = new Date(), highest = 0) {
   const n = parseInt(src.meta?.issue, 10);
   const month = today.toLocaleString('en-US', { month: 'long', year: 'numeric' });
   const nextMonth = new Date(today.getFullYear(), today.getMonth() + 1, 1).toLocaleString('en-US', { month: 'long', year: 'numeric' });
@@ -610,6 +616,12 @@ export function nextIssue(src, today = new Date()) {
     }
     return makeBlock(b.type, base, b.id);
   }).filter(Boolean);
-  const meta = { ...src.meta, issue: isNaN(n) ? src.meta?.issue || '' : String(n + 1), date: src.meta?.date === month ? nextMonth : month };
+  // The number follows the highest issue there is, not just the one copied. The date is the month after the
+  // copied issue's own date, and never earlier than this month.
+  const top = Math.max(isNaN(n) ? 0 : n, Number(highest) || 0);
+  const was = monthOf(src.meta?.date), now = today.getFullYear() * 12 + today.getMonth();
+  const at = was === null ? null : Math.max(was + 1, now);
+  const date = at === null ? (src.meta?.date === month ? nextMonth : month) : new Date(Math.floor(at / 12), at % 12, 1).toLocaleString('en-US', { month: 'long', year: 'numeric' });
+  const meta = { ...src.meta, issue: top ? String(top + 1) : src.meta?.issue || '', date };
   return { doc: { ...src, meta, blocks }, notes };
 }
