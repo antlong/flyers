@@ -51,19 +51,38 @@ const pub = u => ({ id: u.id, name: u.name, role: u.role, pending: !u.hash, crea
 export const listUsers = async () => (await getUsers()).map(pub);
 export const hasOwner = async () => (await getUsers()).some(u => u.role === 'owner' && u.hash);
 
-// First run: whoever holds the setup code (printed in the server's own log, or set as SETUP_CODE) makes the owner account.
-let setupCode = '';
+// First run. For the first half hour after the site is first started, whoever opens it makes the owner
+// account: no code to hunt for. A brand-new address is not known to anyone else in that time. After the
+// half hour (or always, if SETUP_CODE is set) a code is needed: the one set, or one printed in the server log.
+const OPEN_FOR = 30 * 60e3, FIRST = path.join(DATA, 'first-start.json');
+let setupCode = '', firstAt = 0;
+async function firstStart() {
+  if (!firstAt) {
+    firstAt = (await read(FIRST, {})).at || 0;
+    if (!firstAt) { firstAt = Date.now(); await write(FIRST, { at: firstAt }); }
+  }
+  return firstAt;
+}
+// '' = an owner exists; 'open' = anyone may set up right now; 'code' = a code is needed.
+export async function setupState() {
+  if (await hasOwner()) return '';
+  if (!process.env.SETUP_CODE && Date.now() - await firstStart() < OPEN_FOR) return 'open';
+  return 'code';
+}
 export async function setupNeeded() {
   if (await hasOwner()) return '';
   if (!setupCode) setupCode = process.env.SETUP_CODE || crypto.randomBytes(9).toString('base64url');
   return setupCode;
 }
 export async function createOwner({ code, name, password }) {
-  const want = await setupNeeded();
-  if (!want) throw fail(409, 'This site already has an owner.');
-  const a = Buffer.from(sha(code)), b = Buffer.from(sha(want));
-  if (!crypto.timingSafeEqual(a, b)) throw fail(403, 'That setup code is not right. It is printed in the server log when the site starts.');
+  const state = await setupState();
+  if (!state) throw fail(409, 'This site already has an owner.');
+  if (state === 'code') {
+    const a = Buffer.from(sha(code)), b = Buffer.from(sha(await setupNeeded()));
+    if (!crypto.timingSafeEqual(a, b)) throw fail(403, 'That setup code is not right. It is printed in the server log when the site starts.');
+  }
   name = cleanName(name); checkName(name); checkPassword(password);
+  if (await hasOwner()) throw fail(409, 'This site already has an owner.');
   const user = { id: 'u-' + crypto.randomBytes(6).toString('hex'), name, role: 'owner', createdAt: Date.now(), ...(await hash(password)) };
   await write(USERS, [user]);
   setupCode = '';

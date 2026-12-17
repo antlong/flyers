@@ -13,8 +13,9 @@ You need a small Linux server with Docker, and a web address (for example `times
 1. Copy this folder to the server.
 2. Open `docker-compose.yml` and put your address in the two places marked CHANGE ME.
 3. Run `docker compose up -d`.
-4. Run `docker compose logs app` and copy the **setup code** it prints.
-5. Open your address in a browser, enter the setup code, and choose your name and password. That makes the owner account. The code stops working once it is used.
+4. Open your address in a browser within half an hour and choose your name and password. That makes the owner account, and the setup page is gone for good.
+
+If more than half an hour passes before anyone sets it up, the page asks for a setup code instead: it is printed in the server log (`docker compose logs app`), or you can choose it yourself with `SETUP_CODE`.
 
 HTTPS is handled by the Caddy web server in the same file. Issues, pictures, accounts and keys are kept in the `flyer-data` volume: back that up.
 
@@ -30,7 +31,7 @@ It listens on `127.0.0.1:4747`. Put a web server with HTTPS in front of it (Cadd
 
 On SiteGround's Node.js projects nothing needs setting: the site's address is read from the `SITE_URL` the host provides and everything is stored under its `DATA_DIR`. Build command `npm run build`, Node 20 or newer, package manager npm.
 
-Settings, all environment variables: `PUBLIC_URL` (the address people type; required on a server), `PORT`, `BIND` (default `127.0.0.1`), `FLYER_DATA` (where everything is stored), `CHROME_PATH`, `SETUP_CODE` (choose the first-run code yourself instead of reading it from the log), `FLYER_SECRET` (encrypts the API keys with this phrase; without it a key file is made in the data folder), `ANTHROPIC_API_KEY` and `GOOGLE_API_KEY` (optional; keys can also be entered in Settings).
+Settings, all environment variables: `PUBLIC_URL` (the address people type; required on a server), `PORT`, `BIND` (default `127.0.0.1`), `FLYER_DATA` (where everything is stored), `CHROME_PATH`, `SETUP_CODE` (always ask for this code before the owner account can be made, instead of leaving setup open for the first half hour), `FLYER_SECRET` (encrypts the API keys with this phrase; without it a key file is made in the data folder), `ANTHROPIC_API_KEY` and `GOOGLE_API_KEY` (optional; keys can also be entered in Settings).
 
 ### People
 
@@ -50,7 +51,7 @@ Saving is automatic. If someone else saved the issue after you opened it, your n
     npm run build
     npm start
 
-Then open http://127.0.0.1:4747 . The setup code is printed in the terminal.
+Then open http://127.0.0.1:4747 and create the owner account.
 
 ## How an issue is made
 

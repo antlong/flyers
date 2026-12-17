@@ -329,13 +329,13 @@ export default function App() {
   const [gate, setGate] = useState(print || sheet || invite ? 'skip' : 'ask');
   useEffect(() => {
     if (gate !== 'ask') return;
-    api.me().then(m => { if (m.user) { setGate('in'); useApp.getState().init(); } else setGate(m.setup ? 'setup' : 'signin'); }, e => useApp.setState({ phase: 'error', error: e.message }));
+    api.me().then(m => { if (m.user) { setGate('in'); useApp.getState().init(); } else setGate(m.setup === 'open' ? 'setup' : m.setup ? 'setupcode' : 'signin'); }, e => useApp.setState({ phase: 'error', error: e.message }));
   }, []);
   if (sheet) return <TestSheet paper={sheet[1]} />;
   if (print) return <PrintView id={print[1]} />;
   if (invite) return <Invite token={invite[1]} />;
   if (gate === 'signin') return <SignIn />;
-  if (gate === 'setup') return <Setup />;
+  if (gate === 'setup' || gate === 'setupcode') return <Setup needCode={gate === 'setupcode'} />;
   if (phase === 'loading') return <div className="splash"><div><h1>Flyer Builder</h1><p className="note">Opening your issues…</p></div></div>;
   if (phase === 'error') return <div className="splash"><div><h1>Could not start</h1><p>{error}</p><button onClick={() => location.reload()}>Try again</button></div></div>;
   return <Editor />;

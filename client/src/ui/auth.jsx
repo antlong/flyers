@@ -31,12 +31,12 @@ export function SignIn() {
     </Card>
   );
 }
-export function Setup() {
+export function Setup({ needCode }) {
   const [code, setCode] = useState(''), [name, setName] = useState(''), [password, setPassword] = useState(''), [again, setAgain] = useState('');
   const f = useForm(() => { if (password !== again) throw new Error('The two passwords are not the same.'); return api.setup({ code, name, password }); });
   return (
-    <Card title="Set up the owner account" lede="This site has no owner yet. The setup code is printed in the server log when the site starts." onSubmit={f.go} busy={f.busy} error={f.error} action="Create the owner account">
-      <label>Setup code<input autoFocus autoComplete="off" value={code} onChange={e => setCode(e.target.value)} /></label>
+    <Card title="Set up the owner account" lede={needCode ? 'This site has no owner yet. The setup code is printed in the server log when the site starts.' : 'This site is new and has no owner yet. Choose the name and password you will sign in with.'} onSubmit={f.go} busy={f.busy} error={f.error} action="Create the owner account">
+      {needCode && <label>Setup code<input autoFocus autoComplete="off" value={code} onChange={e => setCode(e.target.value)} /></label>}
       <label>Your name (you sign in with it)<input autoComplete="username" value={name} onChange={e => setName(e.target.value)} /></label>
       <Pass fresh label="Password (10 characters or more)" value={password} onChange={setPassword} />
       <Pass fresh label="Password again" value={again} onChange={setAgain} />

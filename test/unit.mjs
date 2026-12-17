@@ -410,14 +410,16 @@ await ok('export: nothing see-through is left in the PDF, and grey pictures are 
 });
 await ok('site: owner setup, writers by invite, sign-in lockout, sessions end on sign-out', async () => {
   const A = await import('../server/auth.js'), fsx = await import('node:fs'), pth = await import('node:path');
-  for (const f of ['users.json', 'sessions.json']) fsx.rmSync(pth.join(process.env.FLYER_DATA, f), { force: true });
+  for (const f of ['users.json', 'sessions.json', 'first-start.json']) fsx.rmSync(pth.join(process.env.FLYER_DATA, f), { force: true });
+  assert.equal(await A.setupState(), 'open');                                                                          // a new site: no code for the first half hour
   process.env.SETUP_CODE = 'code-for-tests';
+  assert.equal(await A.setupState(), 'code');
   assert.equal(await A.setupNeeded(), 'code-for-tests');
   assert.equal((await err(A.createOwner({ code: 'wrong', name: 'Anthony', password: 'long enough password' }))).status, 403);
   assert.match((await err(A.createOwner({ code: 'code-for-tests', name: 'Anthony', password: 'short' }))).message, /10 characters/);
   const owner = await A.createOwner({ code: 'code-for-tests', name: ' Anthony ', password: 'long enough password' });
   assert.deepEqual([owner.name, owner.role], ['anthony', 'owner']);
-  assert.equal(await A.setupNeeded(), ''); assert.equal((await err(A.createOwner({ code: 'code-for-tests', name: 'x2', password: 'long enough password' }))).status, 409);
+  assert.equal(await A.setupState(), ''); assert.equal(await A.setupNeeded(), ''); assert.equal((await err(A.createOwner({ code: 'code-for-tests', name: 'x2', password: 'long enough password' }))).status, 409);
   const raw = fsx.readFileSync(pth.join(process.env.FLYER_DATA, 'users.json'), 'utf8'); assert.ok(!raw.includes('long enough password'));
   const inv = await A.addUser({ name: 'Dana' });
   assert.equal(inv.user.pending, true); assert.equal((await err(A.addUser({ name: 'dana' }))).status, 409);

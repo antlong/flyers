@@ -71,8 +71,7 @@ const loopback = req => ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.so
 
 app.get('/api/auth/me', wrap(async (req, res) => {
   const user = await auth.sessionUser(cookieOf(req, auth.COOKIE));
-  const code = user ? '' : await auth.setupNeeded();
-  res.json({ user, setup: !!code });
+  res.json({ user, setup: user ? '' : await auth.setupState() });
 }));
 app.post('/api/auth/setup', wrap(async (req, res) => {
   const user = await auth.createOwner(req.body || {});
@@ -231,7 +230,9 @@ app.use((err, _req, res, _next) => {
 
 const server = app.listen(PORT, HOST, async () => {
   console.log(`\n  Flyer Builder is running at ${PUBLIC ? PUBLIC.origin : ORIGIN}\n  Issues and pictures are stored in ${store.DATA}\n  Press Ctrl+C to stop.\n`);
-  if (!(await auth.hasOwner())) console.log(`  No owner account yet. Open the site and enter this setup code: ${await auth.setupNeeded()}\n`);
+  const setup = await auth.setupState();
+  if (setup === 'open') console.log('  No owner account yet. Open the site in the next half hour to create it.\n');
+  if (setup === 'code') console.log(`  No owner account yet. Open the site and enter this setup code: ${await auth.setupNeeded()}\n`);
   if (!process.env.NO_OPEN && !PUBLIC && HOST === '127.0.0.1' && process.stdout.isTTY) {
     const cmd = process.platform === 'win32' ? `start "" "${ORIGIN}"` : process.platform === 'darwin' ? `open "${ORIGIN}"` : `xdg-open "${ORIGIN}"`;
     exec(cmd, () => {});
