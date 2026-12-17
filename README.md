@@ -28,6 +28,8 @@ Needs Node.js 20 or newer and Chrome or Chromium on the server (the PDF is drawn
 
 It listens on `127.0.0.1:4747`. Put a web server with HTTPS in front of it (Caddy: `caddy reverse-proxy --from times.yourdomain.com --to 127.0.0.1:4747`; nginx must pass the `Host` header through and set `X-Forwarded-For`). Do not expose port 4747 to the internet directly.
 
+On SiteGround's Node.js projects nothing needs setting: the site's address is read from the `SITE_URL` the host provides and everything is stored under its `DATA_DIR`. Build command `npm run build`, Node 20 or newer, package manager npm.
+
 Settings, all environment variables: `PUBLIC_URL` (the address people type; required on a server), `PORT`, `BIND` (default `127.0.0.1`), `FLYER_DATA` (where everything is stored), `CHROME_PATH`, `SETUP_CODE` (choose the first-run code yourself instead of reading it from the log), `FLYER_SECRET` (encrypts the API keys with this phrase; without it a key file is made in the data folder), `ANTHROPIC_API_KEY` and `GOOGLE_API_KEY` (optional; keys can also be entered in Settings).
 
 ### People

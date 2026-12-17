@@ -12,6 +12,8 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 // folder by an older version is copied across once.
 function pickData() {
   if (process.env.FLYER_DATA) return path.resolve(process.env.FLYER_DATA);
+  // A host that sets aside a folder for an app's own files names it DATA_DIR.
+  if (process.env.DATA_DIR) return path.resolve(process.env.DATA_DIR, 'flyer-builder');
   const home = path.join(os.homedir(), 'FlyerBuilderData'), local = path.join(ROOT, 'data');
   const hasIssues = dir => { try { return fssync.readdirSync(path.join(dir, 'issues')).some(n => n.endsWith('.json')); } catch { return false; } };
   if (!hasIssues(home) && hasIssues(local)) {

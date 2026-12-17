@@ -27,7 +27,9 @@ const PORT = Number(process.env.PORT) || 4747;
 const HOST = process.env.BIND || '127.0.0.1';
 const LOCAL = `http://127.0.0.1:${PORT}`;
 // The address people type, e.g. https://times.example.com
-const PUBLIC = (() => { try { return process.env.PUBLIC_URL ? new URL(process.env.PUBLIC_URL) : null; } catch { console.error('PUBLIC_URL is not a web address.'); process.exit(1); } })();
+// Some hosts (SiteGround's Node.js projects) hand the address over as SITE_URL; that is used when PUBLIC_URL is not set.
+const SITE = (process.env.PUBLIC_URL || process.env.SITE_URL || '').trim();
+const PUBLIC = (() => { try { return SITE ? new URL(/^https?:\/\//i.test(SITE) ? SITE : 'https://' + SITE) : null; } catch { console.error('PUBLIC_URL (or SITE_URL) is not a web address.'); process.exit(1); } })();
 const SECURE = PUBLIC?.protocol === 'https:';
 const ORIGIN = LOCAL;                 // what the page renderer on this machine opens
 
