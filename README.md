@@ -33,13 +33,24 @@ On SiteGround's Node.js projects nothing needs setting: the site's address is re
 
 Settings, all environment variables: `PUBLIC_URL` (the address people type; required on a server), `PORT`, `BIND` (default `127.0.0.1`), `FLYER_DATA` (where everything is stored), `CHROME_PATH`, `SETUP_CODE` (always ask for this code before the owner account can be made, instead of leaving setup open for the first half hour), `FLYER_SECRET` (encrypts the API keys with this phrase; without it a key file is made in the data folder), `ANTHROPIC_API_KEY` and `GOOGLE_API_KEY` (optional; keys can also be entered in Settings).
 
-### People
+### The team
 
-- **Owner** (you): everything, including Settings, the API keys, adding and removing people, and deleting an issue.
-- **Writers**: write and edit issues, use the lookups and the writers' desk, export PDFs. They cannot see or change keys or settings.
-- Add a writer in **Settings, People**. You get a link to send them; it works once, for seven days, and they choose their own password. Nobody, including you, ever sees another person's password. "New link" signs a writer out and lets them choose a new password.
-- Your name button (top right) changes your password and signs you out.
-- AI features run on the owner's Anthropic key, so writers' use of them is billed to it.
+The **Team** button (top bar; owner and editors) lists everyone who can sign in, with their role, status and when they were last active.
+
+- **Owner** (you): everything, including Settings, the API keys and the site's email.
+- **Editor**: writes, and can also delete issues and manage the team.
+- **Writer**: writes and edits issues, uses the lookups and the writers' desk, exports PDFs.
+- **Viewer**: reads and exports. Nothing a viewer changes is saved.
+
+**Add someone**: name, email and role. If the site's email is set up it sends the invite itself; either way you also get the link to copy. The link works once, for seven days, and the person chooses their own password. Nobody, including you, ever sees another person's password.
+
+**For each person**: change their role, **Pause** (they cannot sign in, but are not removed), **Reset password** (signs them out and gives them a new link), **Copy link** or **Email again** while they have not signed in yet, **Remove**. The owner account and your own access cannot be changed from here.
+
+**Forgot password** (on the sign-in page): sends a one-hour link to the email address on the account. It needs the site's email set up, and the person needs an address on their account (your name button, top right, sets your own).
+
+**Email the site sends from** (owner, bottom of Team): make a mailbox on your hosting, for example `times@yourdomain.com`, and enter its outgoing (SMTP) server, port, address and password. Used only for invites and password links. The password is stored encrypted and never shown again. "Send me a test" checks it.
+
+AI features run on the owner's Anthropic key, so the team's use of them is billed to it.
 
 ### Two people in one issue
 

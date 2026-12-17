@@ -296,3 +296,14 @@ textarea.sheet{width:100%;font:12px/1.45 ui-monospace,Consolas,monospace;resize:
 .conflict{position:fixed;left:50%;top:64px;transform:translateX(-50%);z-index:60;width:min(460px,calc(100% - 32px));background:#fff;color:#000;border:2px solid #000;padding:14px 16px;box-shadow:4px 4px 0 #000}
 .conflict p{margin:0 0 10px}.conflict .note{margin:10px 0 0}
 .save.conflict{color:#a40000}
+
+/* ---------- team ---------- */
+.team{width:100%;border-collapse:collapse;font-size:13px;margin-bottom:10px}
+.team th{text-align:left;font-weight:600;font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--mute,#666);padding:4px 8px 4px 0;border-bottom:1px solid var(--line,#ccc)}
+.team td{padding:7px 8px 7px 0;border-bottom:1px solid var(--line,#e2e2e2);vertical-align:middle}
+.team td small{display:block;color:var(--mute,#666)}
+.team tr.paused td{color:var(--mute,#777)}
+.team .tacts{text-align:right;white-space:nowrap}.team .tacts button{margin-left:4px}
+.dialog:has(.team){width:min(900px,96vw);max-width:none}
+.addrow{align-items:flex-end;flex-wrap:wrap;gap:10px}.addrow input,.addrow select{width:100%;box-sizing:border-box}.addrow label{display:grid;gap:3px;font-size:12px;flex:1;min-width:130px}
+.signin .link,button.link{background:none;border:0;padding:0;color:inherit;text-decoration:underline;font-size:12px;cursor:pointer;justify-self:start}

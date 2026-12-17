@@ -18,6 +18,7 @@ import { BOOKLET } from '../shared/blocks.js';
 import { findBrowser, renderPDF, renderPNGs, closeBrowser, setRenderKey } from './pdf.js';
 import { cleanPDF } from './pdfclean.js';
 import * as auth from './auth.js';
+import { sendMail, inviteMail, mailReady } from './mail.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DIST = path.join(ROOT, 'dist');
@@ -89,8 +90,23 @@ app.post('/api/auth/invite', wrap(async (req, res) => {
   setCookie(res, token); res.json({ user });
 }));
 
+// Forgot password. The answer is the same whether or not the name exists, and the link goes only to the address on the account.
+const asks = new Map();
+app.post('/api/auth/forgot', wrap(async (req, res) => {
+  const now = Date.now(), a = asks.get(req.ip);
+  if (a && a.until > now && a.n >= 5) throw denied(429, 'Too many requests. Try again in an hour.');
+  asks.set(req.ip, { n: a && a.until > now ? a.n + 1 : 1, until: a && a.until > now ? a.until : now + 3600e3 });
+  const settings = await store.getSettings();
+  const r = mailReady(settings) ? await auth.startReset(req.body?.who) : null;
+  if (r) sendMail(settings, { to: r.user.email, ...inviteMail({ paper: settings.profile.flyerName, name: r.user.name, link: linkTo(req, r.token), reset: true }) }).catch(e => console.error('reset mail:', e.message));
+  res.json({ ok: true, mail: mailReady(settings) });
+}));
+const linkTo = (req, t) => `${PUBLIC ? PUBLIC.origin : req.protocol + '://' + req.headers.host}/invite/${t}`;
+
 // Everything below needs a signed-in person. The one exception is this machine's own page renderer, which may only read.
-const OWNER_ONLY = [['PUT', /^\/api\/settings$/], ['DELETE', /^\/api\/issues\//], ['POST', /^\/api\/deleted\//], ['POST', /^\/api\/keys\/test$/], [null, /^\/api\/users\b/]];
+const OWNER_ONLY = [['PUT', /^\/api\/settings$/], ['POST', /^\/api\/keys\/test$/], ['POST', /^\/api\/mail\/test$/]];
+const MANAGERS = [['DELETE', /^\/api\/issues\//], ['POST', /^\/api\/deleted\//], [null, /^\/api\/users\b/]];
+const hit = (list, req, full) => list.some(([m, re]) => (!m || m === req.method) && re.test(full));
 app.use(['/api', '/assets-user'], wrap(async (req, _res, next) => {
   const rk = cookieOf(req, 'fb_render');
   if (rk && rk === auth.RENDER_KEY && loopback(req)) {
@@ -102,15 +118,37 @@ app.use(['/api', '/assets-user'], wrap(async (req, _res, next) => {
   if (!user) throw denied(401, 'Sign in to carry on.', 'SIGNIN');
   req.user = user;
   const full = req.baseUrl + req.path;
-  if (user.role !== 'owner' && OWNER_ONLY.some(([m, re]) => (!m || m === req.method) && re.test(full))) throw denied(403, 'Only the owner can do that.', 'OWNER');
+  if (user.role !== 'owner' && hit(OWNER_ONLY, req, full)) throw denied(403, 'Only the owner can do that.', 'OWNER');
+  if (!auth.canManage(user) && hit(MANAGERS, req, full)) throw denied(403, 'Only the owner or an editor can do that.', 'OWNER');
+  // A viewer reads and exports. Nothing else.
+  if (user.role === 'viewer' && !['GET', 'HEAD'].includes(req.method) && !/^\/api\/auth\//.test(full)) throw denied(403, 'Your account can view and export, not change things.', 'VIEWER');
   next();
 }));
 app.post('/api/auth/password', wrap(async (req, res) => { const { token } = await auth.changePassword(req.user.id, req.body || {}); setCookie(res, token); res.json({ ok: true }); }));
-const inviteUrl = (req, t) => `${PUBLIC ? PUBLIC.origin : req.protocol + '://' + req.headers.host}/invite/${t}`;
+app.post('/api/auth/email', wrap(async (req, res) => res.json({ user: await auth.setOwnEmail(req.user.id, req.body || {}) })));
+
+// The team. A new person's link is always returned, and also emailed when asked and email is set up.
+async function handOver(req, r, { send, reset }) {
+  const link = linkTo(req, r.invite), settings = await store.getSettings();
+  let sent = false, mailError = '';
+  if (send && r.user.email) {
+    try { await sendMail(settings, { to: r.user.email, ...inviteMail({ paper: settings.profile.flyerName, name: r.user.name, by: req.user.name, link, reset }) }); sent = true; }
+    catch (e) { mailError = e.message; }
+  }
+  return { user: r.user, link, sent, mailError };
+}
 app.get('/api/users', wrap(async (_req, res) => res.json(await auth.listUsers())));
-app.post('/api/users', wrap(async (req, res) => { const r = await auth.addUser(req.body || {}); res.json({ user: r.user, link: inviteUrl(req, r.invite) }); }));
-app.post('/api/users/:id/reset', wrap(async (req, res) => { const r = await auth.resetUser(req.params.id); res.json({ user: r.user, link: inviteUrl(req, r.invite) }); }));
-app.delete('/api/users/:id', wrap(async (req, res) => { await auth.removeUser(req.params.id); res.json({ ok: true }); }));
+app.post('/api/users', wrap(async (req, res) => res.json(await handOver(req, await auth.addUser(req.body || {}), { send: req.body?.send !== false }))));
+app.put('/api/users/:id', wrap(async (req, res) => res.json({ user: await auth.updateUser(req.params.id, req.body || {}, req.user) })));
+app.post('/api/users/:id/invite', wrap(async (req, res) => res.json(await handOver(req, await auth.inviteLink(req.params.id), { send: req.body?.send === true }))));
+app.post('/api/users/:id/reset', wrap(async (req, res) => res.json(await handOver(req, await auth.resetUser(req.params.id, req.user), { send: req.body?.send === true, reset: true }))));
+app.delete('/api/users/:id', wrap(async (req, res) => { await auth.removeUser(req.params.id, req.user); res.json({ ok: true }); }));
+app.post('/api/mail/test', wrap(async (req, res) => {
+  const settings = await store.getSettings(), to = auth.cleanEmail(req.body?.to || req.user.email);
+  if (!to) throw denied(400, 'Give an address to send the test to.');
+  await sendMail(settings, { to, subject: `Test from ${settings.profile.flyerName}`, text: 'Email from your Flyer Builder site is working.\n' });
+  res.json({ ok: true, to });
+}));
 
 app.get('/api/state', wrap(async (req, res) => {
   const settings = await store.getSettings();

@@ -107,6 +107,7 @@ export const useApp = create((set, get) => ({
   flush() {
     clearTimeout(saveTimer);
     if (inflight) return inflight;
+    if (get().user?.role === 'viewer') { set({ saveState: 'saved' }); return Promise.resolve(); }   // a viewer's changes stay in their own window
     if (get().saveState !== 'dirty') return Promise.resolve();
     inflight = (async () => {
       try {

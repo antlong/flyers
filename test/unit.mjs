@@ -438,6 +438,37 @@ await ok('site: owner setup, writers by invite, sign-in lockout, sessions end on
   assert.equal((await err(A.removeUser(owner.id))).status, 400); await A.removeUser(inv.user.id); assert.equal((await A.listUsers()).length, 1);
   const sealed = A.vault.enc('sk-secret-value'); assert.ok(!sealed.includes('sk-secret')); assert.equal(A.vault.dec(sealed), 'sk-secret-value');
 });
+await ok('team: roles, pausing, invite links kept, password links by email only', async () => {
+  const A = await import('../server/auth.js');
+  const owner = (await A.listUsers()).find(u => u.role === 'owner');
+  assert.match((await err(A.addUser({ name: 'Sam', email: 'not an email' }))).message, /email/);
+  assert.match((await err(A.addUser({ name: 'Sam', role: 'owner' }))).message, /editor, writer or viewer/);
+  const a = await A.addUser({ name: 'Sam', email: 'Sam@Example.com', role: 'editor' });
+  assert.deepEqual([a.user.email, a.user.role, a.user.pending], ['sam@example.com', 'editor', true]);
+  assert.equal((await A.inviteLink(a.user.id)).invite, a.invite);                                                      // the same link can be shown again
+  assert.equal((await err(A.addUser({ name: 'Sam2', email: 'sam@example.com' }))).status, 409);
+  const s = await A.acceptInvite({ token: a.invite, password: 'sam password 12' });
+  assert.equal((await err(A.inviteLink(a.user.id))).status, 400);
+  assert.ok(A.canManage(s.user)); assert.ok(!A.canManage({ role: 'writer' })); assert.ok(!A.canManage({ role: 'viewer' }));
+  assert.ok((await A.login({ name: 'sam@example.com', password: 'sam password 12', ip: '5.5.5.5' })).token);           // name or email
+  assert.equal((await err(A.updateUser(owner.id, { role: 'viewer' }, s.user))).status, 400);                           // nobody demotes the owner
+  assert.equal((await err(A.updateUser(a.user.id, { role: 'viewer' }, s.user))).status, 400);                          // or changes their own access
+  assert.equal((await A.updateUser(a.user.id, { role: 'viewer' }, owner)).role, 'viewer');
+  assert.equal((await A.updateUser(a.user.id, { paused: true }, owner)).paused, true);
+  assert.equal(await A.sessionUser(s.token), null);                                                                    // pausing signs them out
+  assert.equal((await err(A.login({ name: 'sam', password: 'sam password 12', ip: '6.6.6.6' }))).status, 401);
+  assert.equal(await A.startReset('sam'), null);                                                                       // no link for a paused account
+  await A.updateUser(a.user.id, { paused: false }, owner);
+  assert.equal(await A.startReset('nobody'), null); assert.equal(await A.startReset('anthony'), null);                 // no email on the account, no link
+  const r = await A.startReset('SAM@example.com'); assert.equal(r.user.email, 'sam@example.com');
+  assert.ok((await A.login({ name: 'sam', password: 'sam password 12', ip: '6.6.6.6' })).token);                       // the old password works until the link is used
+  assert.equal((await A.inviteInfo(r.token)).reset, true);
+  await A.acceptInvite({ token: r.token, password: 'a brand new password' });
+  assert.equal((await err(A.login({ name: 'sam', password: 'sam password 12', ip: '7.7.7.7' }))).status, 401);
+  assert.equal((await err(A.setOwnEmail(owner.id, { email: 'me@example.com', current: 'wrong' }))).status, 403);
+  assert.equal((await A.setOwnEmail(owner.id, { email: 'me@example.com', current: 'long enough password' })).email, 'me@example.com');
+  await A.removeUser(a.user.id, owner);
+});
 await ok('site: lookups refuse addresses on the server or its private network', async () => {
   const G = await import('../server/netguard.js');
   for (const ip of ['127.0.0.1', '10.1.2.3', '172.20.0.1', '192.168.1.1', '169.254.169.254', '100.64.0.1', '0.0.0.0', '::1', 'fd00::1', 'fe80::1', '::ffff:10.0.0.1']) assert.ok(G.privateIp(ip), ip);

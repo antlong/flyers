@@ -84,7 +84,7 @@ const unseal = async v => { if (v && typeof v === 'object') { try { return (awai
 export async function getSettings() {
   const s = await readJSON(SETTINGS, {});
   const plain = ['apiKey', 'googleKey'].some(k => typeof s[k] === 'string' && s[k]);
-  s.apiKey = await unseal(s.apiKey); s.googleKey = await unseal(s.googleKey);
+  s.apiKey = await unseal(s.apiKey); s.googleKey = await unseal(s.googleKey); s.mailPass = await unseal(s.mailPass);
   if (plain && secret()) await writeJSON(SETTINGS, { ...s, apiKey: await seal(s.apiKey), googleKey: await seal(s.googleKey) }).catch(() => {});
   if (OLD_NAMES.includes(s.profile?.flyerName)) s.profile.flyerName = DEFAULT_SETTINGS.profile.flyerName;
   return { ...DEFAULT_SETTINGS, ...s, profile: { ...DEFAULT_SETTINGS.profile, ...(s.profile || {}) } };
@@ -95,11 +95,17 @@ export async function saveSettings(patch) {
     apiKey: typeof patch.apiKey === 'string' && patch.apiKey.trim() ? patch.apiKey.trim() : cur.apiKey,
     googleKey: typeof patch.googleKey === 'string' && patch.googleKey.trim() ? patch.googleKey.trim() : cur.googleKey,
     model: typeof patch.model === 'string' && patch.model.trim() ? patch.model.trim() : cur.model,
-    profile: { ...cur.profile, ...(patch.profile || {}) }
+    profile: { ...cur.profile, ...(patch.profile || {}) },
+    mail: cur.mail || {}, mailPass: typeof patch.mailPass === 'string' && patch.mailPass ? patch.mailPass : cur.mailPass || ''
   };
+  if (patch.mail && typeof patch.mail === 'object') {
+    const t = (v, n) => String(v ?? '').trim().slice(0, n);
+    next.mail = { host: t(patch.mail.host, 120).toLowerCase(), port: [465, 587, 2525].includes(Number(patch.mail.port)) ? Number(patch.mail.port) : 465, user: t(patch.mail.user, 120), from: t(patch.mail.from, 120).toLowerCase() };
+  }
+  if (patch.clearMail) { next.mail = {}; next.mailPass = ''; }
   if (patch.clearKey) next.apiKey = '';
   if (patch.clearGoogleKey) next.googleKey = '';
-  await writeJSON(SETTINGS, { ...next, apiKey: await seal(next.apiKey), googleKey: await seal(next.googleKey) });
+  await writeJSON(SETTINGS, { ...next, apiKey: await seal(next.apiKey), googleKey: await seal(next.googleKey), mailPass: await seal(next.mailPass) });
   // Keys live in this file: keep it readable by this user only (no effect on Windows).
   await fs.chmod(SETTINGS, 0o600).catch(() => {});
   return next;
@@ -112,7 +118,8 @@ export function apiKey(settings) {
 }
 export function publicSettings(s) {
   return { model: s.model, profile: s.profile, hasKey: !!apiKey(s), keyFromEnv: !!process.env.ANTHROPIC_API_KEY,
-    hasGoogleKey: !!googleKey(s), googleFromEnv: !!process.env.GOOGLE_API_KEY };
+    hasGoogleKey: !!googleKey(s), googleFromEnv: !!process.env.GOOGLE_API_KEY,
+    mail: { ...(s.mail || {}), hasPass: !!s.mailPass, ready: !!(s.mail?.host && s.mail?.from && s.mailPass) } };
 }
 
 const safeId = id => /^[a-z0-9-]{3,40}$/.test(String(id)) ? String(id) : null;

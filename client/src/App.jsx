@@ -6,7 +6,7 @@ import { useApp, setPaperEl, setMeasureEl } from './store.js';
 import { api } from './api.js';
 import { Paper, roughFilter } from './paper/Paper.jsx';
 import { Outline, Stories, Inspector, Design, News, Log, Menu } from './ui/panels.jsx';
-import { SignIn, Setup, Invite, AccountDialog } from './ui/auth.jsx';
+import { SignIn, Setup, Invite, AccountDialog, TeamDialog } from './ui/auth.jsx';
 import { Assistant, BuildDialog, SettingsDialog, InterviewDialog, PasteDialog, LinkDialog } from './ui/assistant.jsx';
 
 function useMedia(q) {
@@ -196,6 +196,8 @@ function TopBar() {
       <button disabled={!canRedo || !!busy} onClick={redo} title="Redo (Ctrl+Shift+Z)">Redo</button>
       <span className="gap" />
       <span className={'save ' + saveState} role="status">{{ saved: 'Saved', dirty: 'Saving…', saving: 'Saving…', error: 'Not saved', conflict: 'Not saved' }[saveState]}</span>
+      {user?.role === 'viewer' && <span className="save" title="Your account can read and export. Changes you make here are not saved.">View only</span>}
+      {(user?.role === 'owner' || user?.role === 'editor') && <button onClick={() => useApp.setState({ dialog: 'team' })}>Team</button>}
       {user?.role === 'owner' && <button onClick={() => useApp.setState({ dialog: 'settings' })}>Settings</button>}
       <button onClick={() => useApp.setState({ dialog: 'account' })} title="Your password, and signing out">{user?.name || 'Account'}</button>
       <button className="primary" disabled={!!busy} onClick={() => useApp.setState({ dialog: 'paste' })}>Paste article</button>
@@ -309,6 +311,7 @@ function Editor() {
       {dialog === 'interview' && <InterviewDialog />}
       {dialog === 'settings' && <SettingsDialog />}
       {dialog === 'account' && <AccountDialog />}
+      {dialog === 'team' && <TeamDialog />}
       <Conflict />
       {dialog === 'art' && <ArtDialog />}
       {dialog === 'history' && <HistoryDialog />}

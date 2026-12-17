@@ -1,4 +1,3 @@
-import { UsersCard } from './auth.jsx';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { TYPES, blockTitle } from '@shared/blocks.js';
 import { parseArticle, photos } from '@shared/article.js';
@@ -324,8 +323,6 @@ export function SettingsDialog() {
   const saveModel = v => { setModel(v); if (v.trim()) api.saveSettings({ model: v.trim() }).then(s => useApp.setState({ settings: { ...useApp.getState().settings, model: s.model } })).catch(() => {}); };
   return (
     <Dialog title="Settings" onClose={close}>
-      <h2>People</h2>
-      <UsersCard />
       <h2>Keys</h2>
       <div className="card">
         <p className="note" style={{ marginTop: 0, marginBottom: 12 }}>Keys are kept encrypted on the server and are never sent back to a browser. They are sent only to the service they belong to, and are never shown again or sent to this window once saved. Pasting an article, laying out pages and exporting need no key at all.</p>
