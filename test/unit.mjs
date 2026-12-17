@@ -421,6 +421,25 @@ await ok('next issue: dated the month after the one copied, never in the past, n
   assert.equal(nx(mk('2', 'Winter special'), 2), '3 December 2026');         // a date line that is not a month
   assert.deepEqual([B.monthOf('January 2027'), B.monthOf('sept. 2026'), B.monthOf('2027')], [2027 * 12, 2026 * 12 + 8, null]);
 });
+await ok('fit to the page: sentences split safely, cuts only remove, the full text is kept', async () => {
+  const T = await import('../shared/trim.js'), B = await import('../shared/blocks.js');
+  const body = 'Dr. Seward arrived at 4 p.m. Friday with 3.5 litres of coffee. “It was cold. It was very cold,” she said. Nobody argued! Was it over? It was not.\n\n## After\n\nThe U.S. edition sold out. He left.\n\n> A pull quote here.\n\n!! shop.jpg | The shop\n\nLast paragraph stays short.';
+  const us = T.units(body);
+  assert.deepEqual(us.map(u => u.kind), ['text', 'text', 'text', 'text', 'text', 'sub', 'text', 'text', 'pull', 'pic', 'text']);
+  assert.equal(us[0].text, 'Dr. Seward arrived at 4 p.m. Friday with 3.5 litres of coffee.');      // abbreviations and decimals do not end a sentence
+  assert.equal(us[1].text, '“It was cold. It was very cold,” she said.');                              // a quotation is one piece
+  assert.equal(T.rebuild(us, new Set()), body);                                                        // nothing cut: the text comes back unchanged
+  assert.equal(us[9].words, 0); assert.equal(T.wordsLeft(us, new Set()), T.wordCount(body) - 7);       // picture lines and marks are not counted as copy
+  const end = T.cutFromEnd(us, 32); assert.ok(T.wordsLeft(us, end) <= 32); assert.ok(!end.has(0));     // from the bottom, never the opening
+  assert.ok(!T.cutFromEnd(us, 1).has(4));
+  const out = T.rebuild(us, new Set([6, 7, 8, 9, 10]));
+  assert.ok(!out.includes('## After')); assert.ok(out.endsWith('It was not.'));                        // a subhead with nothing under it goes too
+  for (const w of T.rebuild(us, new Set([2, 3])).split(/\s+/)) assert.ok(body.includes(w));            // what stays is what was written
+  const b = B.makeBlock('article', { headline: 'H', body: 'Short now.', uncut: 'The long original text.' });
+  assert.equal(b.uncut, 'The long original text.');
+  assert.equal(B.makeBlock('article', { ...b, uncut: undefined }).uncut, undefined);
+  assert.equal(B.makeBlock('article', { ...b, body: b.uncut }).uncut, undefined);                      // restored: nothing left to keep
+});
 await ok('site: owner setup, writers by invite, sign-in lockout, sessions end on sign-out', async () => {
   const A = await import('../server/auth.js'), fsx = await import('node:fs'), pth = await import('node:path');
   for (const f of ['users.json', 'sessions.json', 'first-start.json']) fsx.rmSync(pth.join(process.env.FLYER_DATA, f), { force: true });

@@ -236,6 +236,7 @@ app.post('/api/keys/test', wrap(async (req, res) => res.json(req.body?.which ===
 app.post('/api/ai/command', wrap(async (req, res) => res.json(await ai.command(req.body || {}))));
 app.post('/api/ai/interview/next', wrap(async (req, res) => res.json(await ai.interviewNext(req.body || {}))));
 app.post('/api/ai/read', wrap(async (req, res) => res.json(await ai.editorsRead(req.body || {}))));
+app.post('/api/ai/fit', wrap(async (req, res) => res.json(await ai.fitStory(req.body || {}))));
 app.post('/api/ai/interview/questions', wrap(async (req, res) => res.json(await ai.interviewQuestions(req.body || {}))));
 app.post('/api/ai/interview/write', wrap(async (req, res) => res.json(await ai.interviewWrite(req.body || {}))));
 app.post('/api/ai/news', wrap(async (req, res) => res.json(await ai.news(req.body || {}))));

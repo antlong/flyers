@@ -194,6 +194,9 @@ function StoryDesk({ b }) {
       <label style={{ marginBottom: 6 }}>Brief for the writer<textarea rows={2} value={b.brief || ''} placeholder="What the piece is about and who to talk to. Goes on the assignment sheet, never on the page." onChange={e => updateBlock(b.id, { brief: e.target.value || undefined })} /></label>
       {(b.type === 'lead' || b.type === 'article') && <label style={{ marginBottom: 6 }}>Shape on the page<select value={b.shape || ''} onChange={e => updateBlock(b.id, { shape: e.target.value || undefined })}>
         <option value="">Automatic</option><option value="wide">Across the page: headline on top, text in columns under it</option><option value="column">In one column</option></select></label>}
+      {(() => { const t = targetOf(b), over = n - t; return <div className={'fitline' + (over > t * 0.05 ? ' over' : '')}>
+        <span><b>{n}</b> words. {over > t * 0.05 ? `About ${over} too long for its place (${t}).` : `Fits its place (${t}).`}{b.uncut ? ' Cut from the full text.' : ''}</span>
+        <button className={over > t * 0.05 ? 'primary' : 'sm'} disabled={n < 60 && !b.uncut} onClick={() => useApp.getState().openTrim(b.id)}>Fit to the page</button></div>; })()}
       <div className="row">
         <button className="sm" disabled={!fc.total} title="Names, numbers, dates, titles and quotes found in this story, to tick off as someone checks them. Found by the site itself, without AI." onClick={() => useApp.setState({ dialog: 'facts', deskFor: b.id })}>Facts to check{fc.total ? ` (${fc.checked} of ${fc.total})` : ''}</button>
         <button className="sm" disabled={n < 40} title="AI reads the draft as an editor would: sentences that could go, places a reader would stumble, questions still open. It points and asks. It never writes or changes a word." onClick={() => editorsRead(b.id)}>Editor’s read (AI)</button>

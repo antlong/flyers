@@ -307,3 +307,19 @@ textarea.sheet{width:100%;font:12px/1.45 ui-monospace,Consolas,monospace;resize:
 .dialog:has(.team){width:min(900px,96vw);max-width:none}
 .addrow{align-items:flex-end;flex-wrap:wrap;gap:10px}.addrow input,.addrow select{width:100%;box-sizing:border-box}.addrow label{display:grid;gap:3px;font-size:12px;flex:1;min-width:130px}
 .signin .link,button.link{background:none;border:0;padding:0;color:inherit;text-decoration:underline;font-size:12px;cursor:pointer;justify-self:start}
+
+/* ---------- fit to the page ---------- */
+.dialog:has(.trim-text),.dialog:has(.trim-edit){width:min(820px,96vw);max-width:none}
+.trim-meter{display:flex;align-items:baseline;gap:6px;flex-wrap:wrap;font-size:13px;margin:0 0 10px;padding:8px 10px;border:1px solid var(--line,#ccc);background:#fff;color:#000}
+.trim-meter b{font-size:22px}.trim-meter input{width:76px;font:inherit;padding:2px 4px}.trim-meter span:last-child{margin-left:auto;font-weight:700}
+.trim-meter.over{border-color:#a40000}.trim-meter.over span:last-child{color:#a40000}
+.trim-acts{flex-wrap:wrap;margin-bottom:8px}
+.trim-text{max-height:52vh;overflow:auto;background:#fff;color:#000;border:1px solid var(--line,#ccc);padding:12px 14px 4px 6px;font:15px/1.5 Georgia,serif}
+.trim-text[aria-busy=true]{opacity:.5}
+.trim-par{display:flex;gap:8px;margin-bottom:10px}.trim-par p{margin:0;flex:1}.trim-par p.mark{font:700 12px/1.5 Inter,Arial,sans-serif;letter-spacing:.03em}
+.trim-bar{flex:none;width:10px;padding:0;border:1px solid #999;background:#fff;cursor:pointer}.trim-bar.on{background:#000;border-color:#000}
+.trim-text span{cursor:pointer;border-radius:2px}.trim-text span:hover{background:#eee}.trim-text span:focus-visible{outline:2px solid #000}
+.trim-text span.cut{text-decoration:line-through;color:#8a8a8a;background:#f3f3f3}
+.trim-edit{width:100%;box-sizing:border-box;font:15px/1.5 Georgia,serif;padding:10px}
+.trim-warn{margin:0 0 8px;padding:8px 10px 8px 26px;border:2px solid #a40000;background:#fff;color:#000;font-size:13px}
+.fitline{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:0 0 8px;font-size:12.5px}.fitline.over span{color:#a40000}

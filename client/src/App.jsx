@@ -6,6 +6,7 @@ import { useApp, setPaperEl, setMeasureEl } from './store.js';
 import { api } from './api.js';
 import { Paper, roughFilter } from './paper/Paper.jsx';
 import { Outline, Stories, Inspector, Design, News, Log, Menu } from './ui/panels.jsx';
+import { TrimDialog } from './ui/trim.jsx';
 import { SignIn, Setup, Invite, AccountDialog, TeamDialog } from './ui/auth.jsx';
 import { Assistant, BuildDialog, SettingsDialog, InterviewDialog, PasteDialog, LinkDialog } from './ui/assistant.jsx';
 
@@ -311,6 +312,7 @@ function Editor() {
       {dialog === 'interview' && <InterviewDialog />}
       {dialog === 'settings' && <SettingsDialog />}
       {dialog === 'account' && <AccountDialog />}
+      {dialog === 'trim' && <TrimDialog />}
       {dialog === 'team' && <TeamDialog />}
       <Conflict />
       {dialog === 'art' && <ArtDialog />}

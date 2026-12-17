@@ -153,6 +153,17 @@ People write every word that prints. These tools help them do it.
 
 **What AI may do** (Settings): off, as it ships, AI never drafts or rewrites copy. It can search for news, turn a link into notes, ask interview questions and give an editor's read. Switching "Let AI draft and rewrite copy" on brings back Build, Notes to copy, Tighten, Better headline, Fill empty space and the art director pass, and lets AI cut a page that runs over.
 
+## Fit to the page
+
+For a story that is too long for its place. It opens by itself after **Paste article** when the piece runs long, and from **Fit to the page** on the Block tab, which also shows how many words over the story is.
+
+- **Cut to fit (AI)** runs straight away: AI chooses whole sentences and paragraphs to remove so the story lands on its length. Nothing is reworded; every word that stays is as written. The cuts are shown struck through.
+- **Click any sentence** to keep it or cut it. The bar beside a paragraph does the whole paragraph. The count updates as you go.
+- **Edit down to fit (AI)** lets AI edit the wording to length: it cuts, and trims wordy phrases. Quotations must come through word for word, and the dialog warns if one did not, or if a figure appears that was not in the draft. You read and can change the result before using it.
+- **Cut from the end** removes whole paragraphs from the bottom until it fits. No AI.
+- **Fits at** is the length the story is cut to. It starts at the story's "Length to write to" and can be changed there.
+- The story as first written is kept with the block. **Restore the full text** brings it back at any time.
+
 ## Proofreading and spelling
 
 **Proofread** (Outline) checks spelling and grammar across the issue on this computer: nothing is sent anywhere and no AI is used. Each finding has Fix, Leave it and Always accept. Names of authors you track, the store's name, italic titles, [gaps] and links are left alone; a capitalised word mid-sentence is treated as a name.

@@ -336,6 +336,8 @@ export function makeBlock(type, props = {}, id) {
     if (STATUS.some(x => x[0] && x[0] === props.status)) b.status = props.status;
     if (Number(props.target) >= 20 && Number(props.target) <= 5000) b.target = Math.round(Number(props.target));
     if (props.brief) b.brief = String(props.brief).slice(0, 600);
+    // The story as it was before it was cut to fit, so the full text can always be brought back.
+    if (props.uncut && String(props.uncut) !== String(b[t.text] || '')) b.uncut = String(props.uncut).slice(0, 60000);
     if (Array.isArray(props.checked) && props.checked.length) b.checked = [...new Set(props.checked.map(x => String(x).slice(0, 120)))].slice(0, 200);
   }
   if (type === 'feature' && Number(props.split) > 0) {

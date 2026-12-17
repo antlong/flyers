@@ -288,6 +288,8 @@ export const useApp = create((set, get) => ({
       const info = await get().autoLayout();
       await get().layout();
       const slots = photos(parsed.body).filter(p => !p.url).length;
+      const placed = get().doc.blocks.find(b => b.type === 'feature'), pagesNow = get().stats.length, pagesSet = get().doc.design.pages || 2;
+      if (placed && (pagesNow > pagesSet || get().stats.some(p => p.over) || parsed.words > targetOf(placed) * 1.25)) set({ dialog: 'trim', deskFor: placed.id });
       get().say(`Article placed: ${parsed.words} words. ${get().layoutSummary(info)}` + (slots ? ` ${slots} caption${slots > 1 ? 's' : ''} waiting for a picture: click the article and add them in the Block panel.` : ''));
     });
   },
@@ -525,6 +527,19 @@ export const useApp = create((set, get) => ({
     set({ dialog: 'read', deskFor: id, read: null, readBusy: true });
     try { const r = await api.read({ block: b, target: targetOf(b) }); if (get().deskFor === id) set({ read: r, readBusy: false }); }
     catch (e) { set({ readBusy: false, dialog: null }); get().fail(e); }
+  },
+  // Fit to the page: the shorter text goes in, and the story as first written is kept with the block.
+  openTrim(id) { set({ dialog: 'trim', deskFor: id }); },
+  applyTrim(id, text) {
+    const b = get().doc.blocks.find(x => x.id === id), t = b && TYPES[b.type]; if (!t) return;
+    const was = String(b[t.text] || ''), before = was.split(/\s+/).filter(Boolean).length, after = String(text).split(/\s+/).filter(Boolean).length;
+    get().updateBlock(id, { [t.text]: text, uncut: b.uncut || was });
+    get().say(`Cut from ${before} words to ${after}. The full text is kept: Fit to the page, Restore the full text.`);
+    get().scheduleLayout?.();
+  },
+  restoreUncut(id) {
+    const b = get().doc.blocks.find(x => x.id === id), t = b && TYPES[b.type]; if (!t || !b.uncut) return;
+    get().updateBlock(id, { [t.text]: b.uncut, uncut: undefined });
   },
   // The writer's own decision: take one sentence out of the story.
   cutSentence(id, sentence) {

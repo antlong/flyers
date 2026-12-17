@@ -1,3 +1,4 @@
+import { units, wordsLeft, wordCount } from '../shared/trim.js';
 import Anthropic from '@anthropic-ai/sdk';
 import { TYPES, blockWords, pages } from '../shared/blocks.js';
 import { getSettings, apiKey } from './store.js';
@@ -466,6 +467,74 @@ export async function editorsRead({ block = {}, target = 0 }) {
   });
   const cuts = ownSentences(input?.cuts, draft).map(c => ({ ...c, words: c.sentence.split(' ').length }));
   return { words, target, over: Math.max(0, over), cuts, unclear: ownSentences(input?.unclear, draft).slice(0, 4), questions: (input?.questions || []).map(squash).filter(Boolean).slice(0, 5) };
+}
+
+/* ---------- fitting a story to its place ---------- */
+const CUT_TOOL = strict({
+  name: 'cut_to_fit',
+  description: 'Choose which numbered sentences to remove so the story fits its length. Call exactly once.',
+  input_schema: { type: 'object', required: ['remove', 'note'], properties: {
+    remove: { type: 'array', description: 'The numbers of the sentences to take out.', items: { type: 'integer' } },
+    note: { type: 'string', description: 'One sentence saying what was cut and what was kept, under 30 words.' } } }
+});
+const TIGHTEN_TOOL = strict({
+  name: 'tightened_story',
+  description: 'Return the story edited down to its length. Call exactly once.',
+  input_schema: { type: 'object', required: ['body', 'note'], properties: {
+    body: { type: 'string', description: 'The whole edited story. Paragraphs separated by a blank line. Lines starting "## ", "> " or "!! " kept as their own paragraphs.' },
+    note: { type: 'string', description: 'One sentence saying what was cut or compressed, under 30 words.' } } }
+});
+const quotesIn = text => (String(text).match(/“[^”]{12,}”|"[^"]{12,}"/g) || []).map(q => squash(q.slice(1, -1)));
+// mode 'cut': AI picks whole sentences to remove; every word that stays is the writer's.
+// mode 'tighten': AI edits the wording down to length; quotations must come through word for word.
+export async function fitStory({ block = {}, target = 0, mode = 'cut' }) {
+  const { settings, client } = await session();
+  const t = TYPES[block.type];
+  const draft = String((t && block[t.text]) || '').trim();
+  target = Math.round(Number(target)) || 0;
+  const us = units(draft), words = wordsLeft(us, new Set());
+  if (words < 60) throw new AppError('SHORT', 'This is already short. There is nothing worth cutting.');
+  if (target < 30) throw new AppError('BAD', 'Set the length to fit first.');
+  if (words <= target) return { mode, words, target, remove: [], body: draft, after: words, note: 'It already fits.', warnings: [] };
+  const paper = settings.profile?.flyerName || 'the paper', head = squash(block.headline || block.title || '');
+  if (mode === 'tighten') {
+    const { input } = await runTool({
+      client, model: settings.model, tool: TIGHTEN_TOOL, force: true, maxTokens: Math.min(8000, Math.round(target * 2.2) + 800),
+      system: `You are the copy editor of ${paper}, a small printed paper. A writer's story is too long for its place on the page. Edit it down to the length given.
+Rules:
+1. Keep the writer's voice, order and point of view. This is an edit, not a rewrite: prefer cutting whole sentences and paragraphs, then trimming wordy phrases. Do not add facts, opinions, scenes or transitions that are not in the draft.
+2. Every name, number, date, title and place that stays must be exactly as written.
+3. Words inside quotation marks are a real person's words. A quotation that stays must be word for word; cut a whole quotation rather than shorten one. Keep who said it.
+4. Keep the opening paragraph's substance and the ending's point.
+5. Lines starting "## " (subheads), "> " (pull quotes) and "!! " (pictures) are layout marks: keep or drop each whole, never reword. "Q: " paragraphs keep that prefix.
+6. Land within 5% of the target length. Never go over it.`,
+      content: `HEADLINE: ${head || '(none)'}\nTARGET: about ${target} words. The draft is ${words}.\n\nDRAFT:\n${draft}`
+    });
+    const body = String(input?.body || '').replace(/\r/g, '').replace(/\n{3,}/g, '\n\n').trim();
+    if (wordCount(body) < 20) throw new AppError('EMPTY', 'The edit came back empty. Try again.');
+    const flat = squash(draft), warnings = [];
+    for (const q of quotesIn(body)) if (!flat.includes(q)) warnings.push(`A quotation is not word for word as written: “${q.slice(0, 90)}${q.length > 90 ? '…' : ''}”`);
+    const had = new Set((draft.match(/\b\d[\d,.]*\b/g) || [])), odd = (body.match(/\b\d[\d,.]*\b/g) || []).filter(n => !had.has(n));
+    if (odd.length) warnings.push(`A figure appears that was not in the draft: ${[...new Set(odd)].slice(0, 5).join(', ')}`);
+    return { mode, words, target, body, after: wordCount(body), note: squash(input?.note).slice(0, 240), warnings: warnings.slice(0, 6) };
+  }
+  const numbered = us.map(u => `[${u.id}] ${u.kind === 'text' || u.kind === 'q' ? '' : '(' + ({ sub: 'subhead', pull: 'pull quote', pic: 'picture' })[u.kind] + ') '}${u.text}`).join('\n');
+  const cut = new Set(); let note = '';
+  for (let round = 0; round < 2; round++) {
+    const now = wordsLeft(us, cut); if (now <= target * 1.04) break;
+    const { input } = await runTool({
+      client, model: settings.model, tool: CUT_TOOL, force: true, maxTokens: 1500,
+      system: `You are the copy editor of ${paper}, a small printed paper. A writer's story is too long for its place on the page. You cut it to length by removing whole sentences. You never write or change a word: what stays is exactly what the writer wrote.
+How to cut: lose repetition, throat-clearing, asides and the least newsworthy detail first; then whole paragraphs that the story survives without. Keep the opening, keep what the headline promises, keep the strongest quotation and who said it, and leave an ending that lands. Do not remove a sentence that a later kept sentence depends on (a name first introduced, the question before its answer). Never remove part of a quotation that runs over several sentences: take all of it or none. A subhead with nothing left under it should go too.
+Land as close to the target as whole sentences allow, at or just under it.`,
+      content: `HEADLINE: ${head || '(none)'}\nTARGET: about ${target} words. The story is now ${now} words, so about ${now - target} must go.${cut.size ? `\nAlready removed: ${[...cut].join(', ')}. Choose more from what is left.` : ''}\n\nSENTENCES (number, then text):\n${numbered}`
+    });
+    for (const n of Array.isArray(input?.remove) ? input.remove : []) if (Number.isInteger(n) && n >= 0 && n < us.length) cut.add(n);
+    note = squash(input?.note).slice(0, 240) || note;
+    // The model may not cut the story to nothing: the opening paragraph always stays.
+    for (const u of us) if (u.p === 0) cut.delete(u.id);
+  }
+  return { mode, words, target, remove: [...cut].sort((a, b) => a - b), after: wordsLeft(us, cut), note, warnings: [] };
 }
 
 const iso = d => d.toISOString().slice(0, 10);

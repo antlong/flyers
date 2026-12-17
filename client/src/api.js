@@ -66,5 +66,6 @@ export const api = {
   interviewNext: p => req('POST', '/api/ai/interview/next', p),
   interviewQuestions: p => req('POST', '/api/ai/interview/questions', p),
   interviewWrite: p => req('POST', '/api/ai/interview/write', p),
-  read: p => req('POST', '/api/ai/read', p)
+  read: p => req('POST', '/api/ai/read', p),
+  fit: p => req('POST', '/api/ai/fit', p)
 };
